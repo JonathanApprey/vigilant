@@ -70,7 +70,7 @@ This project demonstrates expertise in the following areas, directly aligned wit
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/vigilant.git
+git clone https://github.com/JonathanApprey/vigilant.git
 cd vigilant
 
 # Start all services (CPU mode)
