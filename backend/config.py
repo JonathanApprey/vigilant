@@ -11,8 +11,8 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
     
     # Service URLs
-    ML_ENGINE_URL: str = "http://localhost:8001"
-    REDIS_URL: str = "redis://localhost:6379"
+    ML_ENGINE_URL: str = "http://ml_engine:8001"
+    REDIS_URL: str = "redis://redis:6379"
     
     # Stream settings
     DEFAULT_FPS: int = 10
