@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  # Redis for configuration storage and message queue
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ML Engine - VLM Inference Service
+  ml_engine:
+    build:
+      context: ./ml_engine
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./ml_engine:/app
+      - model_cache:/root/.cache/huggingface
+    environment:
+      - PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:512
+      - HF_HOME=/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # Fallback for CPU-only machines
+    profiles:
+      - gpu
+
+  ml_engine_cpu:
+    build:
+      context: ./ml_engine
+      dockerfile: Dockerfile.cpu
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./ml_engine:/app
+      - model_cache:/root/.cache/huggingface
+    environment:
+      - HF_HOME=/root/.cache/huggingface
+      - FORCE_CPU=1
+    profiles:
+      - cpu
+
+  # Backend - FastAPI Orchestration Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./sample_videos:/app/sample_videos
+    environment:
+      - ML_ENGINE_URL=http://ml_engine:8001
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Frontend - Next.js Dashboard
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_WS_URL=ws://localhost:8000
+    depends_on:
+      - backend
+
+volumes:
+  redis_data:
+  model_cache:
